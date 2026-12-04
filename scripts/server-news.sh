@@ -19,6 +19,10 @@ set -uo pipefail
 IWE="${IWE_ROOT:-$HOME/IWE}"
 GOV_REPO="${IWE_GOVERNANCE_REPO:-DS-strategy}"
 CONFIG="${1:-$IWE/$GOV_REPO/exocortex/day-rhythm-config.yaml}"
+CONFIG_PY="$CONFIG"
+if command -v cygpath >/dev/null 2>&1; then
+    CONFIG_PY="$(cygpath -w "$CONFIG")"
+fi
 MAX_ITEMS_PER_TOPIC=3
 MAX_AGE_DAYS=2
 
@@ -31,12 +35,12 @@ if ! PYTHON3=$("$RESOLVER"); then
     exit 0
 fi
 
-$PYTHON3 << PYEOF
+"$PYTHON3" << PYEOF
 import sys, json, subprocess, xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
 import yaml
 
-CONFIG = "${CONFIG}"
+CONFIG = r"${CONFIG_PY}"
 MAX_ITEMS = ${MAX_ITEMS_PER_TOPIC}
 MAX_AGE_DAYS = ${MAX_AGE_DAYS}
 CUTOFF = datetime.now(timezone.utc) - timedelta(days=MAX_AGE_DAYS)
