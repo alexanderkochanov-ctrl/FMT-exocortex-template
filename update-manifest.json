@@ -2545,7 +2545,7 @@
     },
     {
       "path": "scripts/day-open-scaffold.sh",
-      "sha256": "47418ababd97845d29e0c8c03369300cb3772c07c84c3eb22a3342d66dbc149d"
+      "sha256": "f05c7515b59f135e7a7b957da5d4f6228569fafcb48788f3f825099861a70c48"
     },
     {
       "path": "scripts/day-open-smoke-extended.sh",
@@ -2581,7 +2581,7 @@
     },
     {
       "path": "scripts/fmt-critical-alert.sh",
-      "sha256": "369bdc410ee869c0329a1df12d7dc05be8d6b2eb6c06bf0b6879aa16c11837fb"
+      "sha256": "31c7b5d714580d2eff667073ce4c374123e251df846ced3ec83901cbce41ca99"
     },
     {
       "path": "scripts/gate-metrics.sh",
@@ -3437,7 +3437,7 @@
     },
     {
       "path": "seed/strategy/scripts/day-open-scaffold.sh",
-      "sha256": "47418ababd97845d29e0c8c03369300cb3772c07c84c3eb22a3342d66dbc149d"
+      "sha256": "f05c7515b59f135e7a7b957da5d4f6228569fafcb48788f3f825099861a70c48"
     },
     {
       "path": "seed/strategy/scripts/day-open-sync-banner-patch.py",

@@ -794,7 +794,7 @@ render_repo_issues() {
     fi
     # Stale issues: open + labeled stale-unattended (pipeline gap fix, issue #pipeline)
     stale_count=$(run_bounded "${ISSUE_SWEEP_TIMEOUT:-10}" bash -c \
-      "cd '$repo' && gh issue list --state open --label 'stale-unattended' --json number --jq 'length'")
+      "cd '$repo' && gh issue list --state open --label 'stale-unattended' --json number,labels --jq '[.[] | select(all(.labels[]?; .name != \"keep-alive\"))] | length'")
     [ -z "$stale_count" ] && stale_count=0
     if [ "${stale_count:-0}" -gt 0 ] 2>/dev/null; then
       local remote_url

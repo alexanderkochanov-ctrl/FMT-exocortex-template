@@ -166,6 +166,8 @@ out = []
 for f in sys.argv[1:]:
     with open(f) as fh:
         for i in json.load(fh):
+            if 'keep-alive' in i.get('labels', []):
+                continue
             if i['number'] not in seen:
                 seen.add(i['number'])
                 out.append(i)
