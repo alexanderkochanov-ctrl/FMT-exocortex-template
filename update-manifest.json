@@ -2969,7 +2969,7 @@
     },
     {
       "path": "scripts/server-calendar.sh",
-      "sha256": "59bd57f22d32553205a34fbc414854b97cea28943f8a4ac4da1db2b253140ccf"
+      "sha256": "d20ca787e98c59d0022b7cf207348c1a073481861db06efeaa7418f7e8b854d8"
     },
     {
       "path": "scripts/server-news.sh",
@@ -3963,6 +3963,7 @@
     "setup/promote-fixtures/sample-script.sh",
     "setup/promote-fixtures/sample-settings.json",
     "setup/promote-fixtures/sample-skill/SKILL.md",
+    "scripts/tests/test_calendar_connector_refresh_token.sh",
     "setup/promote-fixtures/sample-skill/scripts/sample-tool.sh",
     "setup/release-audit-prompt.md",
     "setup/smoke-test-fresh-install.sh",

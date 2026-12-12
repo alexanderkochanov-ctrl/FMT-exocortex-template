@@ -13,7 +13,8 @@
 #
 # Requires:
 #   env: GOOGLE_REFRESH_TOKEN, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
-#   or the file ~/.secrets/google-calendar (KEY=VALUE lines)
+#   or the file ~/.secrets/google-calendar (KEY=VALUE lines); when older, the
+#   refresh token comes from the calendar connector's tokens.json
 #   config: day-rhythm-config.yaml → calendar_ids (empty list = all
 #     available calendars via calendarList, missing key = error)
 #
@@ -134,6 +135,36 @@ fi
 REFRESH_TOKEN="${GOOGLE_REFRESH_TOKEN:-}"
 CLIENT_ID="${GOOGLE_CLIENT_ID:-}"
 CLIENT_SECRET="${GOOGLE_CLIENT_SECRET:-}"
+
+# The calendar connector owns the same OAuth grant and refreshes its token store.
+# Prefer that store when newer than the legacy file instead of requiring a manual rebuild.
+MCP_TOKENS_FILE="${GOOGLE_CALENDAR_MCP_TOKEN_PATH:-${XDG_CONFIG_HOME:-$HOME/.config}/google-calendar-mcp/tokens.json}"
+if [[ -f "$MCP_TOKENS_FILE" ]] && { [[ ! -f "$SECRETS_FILE" ]] || [[ "$MCP_TOKENS_FILE" -nt "$SECRETS_FILE" ]]; }; then
+  MCP_TOKENS_PY="$MCP_TOKENS_FILE"
+  if command -v cygpath >/dev/null 2>&1; then
+    MCP_TOKENS_PY=$(cygpath -m "$MCP_TOKENS_FILE" 2>/dev/null || printf '%s' "$MCP_TOKENS_FILE")
+  fi
+  MCP_REFRESH_TOKEN=$($PYTHON3 -c "
+import json, os, sys
+try:
+    with open(sys.argv[1], encoding='utf-8') as f:
+        data = json.load(f)
+    entries = {'normal': data} if data.get('access_token') or data.get('refresh_token') else data
+    requested = os.environ.get('GOOGLE_ACCOUNT_MODE', '')
+    names = [requested] if requested else ['personal', 'normal']
+    names += sorted(entries)
+    for name in names:
+        entry = entries.get(name, {})
+        if isinstance(entry, dict) and entry.get('refresh_token'):
+            print(entry['refresh_token'])
+            break
+except (OSError, ValueError, TypeError):
+    pass
+" "$MCP_TOKENS_PY" 2>/dev/null)
+  if [[ -n "$MCP_REFRESH_TOKEN" ]]; then
+    REFRESH_TOKEN="$MCP_REFRESH_TOKEN"
+  fi
+fi
 
 if [[ -z "$REFRESH_TOKEN" || -z "$CLIENT_ID" || -z "$CLIENT_SECRET" ]]; then
   report_pending "Google credentials не настроены. Установить: ~/.secrets/google-calendar (GOOGLE_REFRESH_TOKEN, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET)"
