@@ -1252,14 +1252,15 @@ INCEOF
     fi
   fi
 
-  # gate_log activity (Phase 1 check)
+  # gate_log records only matching protocol/dry-run events. Absence alone is
+  # neutral: the current runtime may not invoke those hooks, or no event fired.
   local gate_log="$IWE/.claude/logs/gate_log.jsonl"
   if [ -f "$gate_log" ]; then
     local recent
     recent=$(awk -v d="$DATE" '$0 ~ d' "$gate_log" 2>/dev/null | wc -l | tr -d ' ')
     echo "| gate_log | 🟢 | $recent записей за $DATE |"
   else
-    echo "| gate_log | 🟡 | $gate_log не найден |"
+    echo "| gate_log | ⚪ | событий нет или хук не подключён в текущей среде; отсутствие журнала не является сбоем |"
   fi
 
   # active-wp freshness
@@ -1414,6 +1415,10 @@ render_fleeting_notes() {
 # --- Section: Gate metrics (WP-423 Phase 6.4) ---
 render_gate_metrics() {
   local script="$TEMPLATE_SCRIPTS_DIR/gate-metrics.sh"
+  [ -f "$script" ] || script="$IWE_SCRIPTS/gate-metrics.sh"
+  # issue #1677: per-user on purpose — the gate-decision writers (the agent
+  # dispatcher, overnight-auditor.sh) and gate-metrics.sh's own default use this
+  # path and have no installation-level variable; the reader follows them.
   local log="${HOME}/.iwe/gate-decisions.jsonl"
   echo "<details>"
   echo "<summary><b>Gate-метрики</b></summary>"
@@ -1421,8 +1426,8 @@ render_gate_metrics() {
   if [ ! -f "$script" ]; then
     echo "> ⚠️ Скрипт gate-metrics.sh не найден: \`$script\`"
   elif [ ! -f "$log" ]; then
-    echo "> Лог gate-решений не найден: \`$log\`"
-    echo "> Запустите \`iwe-agent-dispatcher.py\` или \`overnight-auditor.sh\`, чтобы появились данные."
+    # Optional contour: no log means not deployed here or no decisions yet.
+    echo "> Нет данных: ночной контур не развёрнут или решений ещё не было."
   else
     bash "$script" "$log" "$DATE" 2>/dev/null || echo "> ⚠️ gate-metrics.sh завершился с ошибкой"
   fi
