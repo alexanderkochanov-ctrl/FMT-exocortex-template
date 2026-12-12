@@ -565,7 +565,7 @@
     },
     {
       "path": ".claude/skills/day-close/SKILL.md",
-      "sha256": "4306bd2ab14ddc16291f7c4dc099aa459e3ea198cf1e11cd6bc3fbfb54a95253"
+      "sha256": "71ae23303cfce5ae74bcf922c706dcb1c581a010158a53cbacd8d725fd6f862c"
     },
     {
       "path": ".claude/skills/day-close/day-close-details.md",
@@ -829,7 +829,7 @@
     },
     {
       "path": ".claude/skills/run-protocol/SKILL.md",
-      "sha256": "b04e875c3c0b38ca324fa1787cf161b3723be5d8a6eed7c22d41ab6fecb5a07c"
+      "sha256": "5e91a678bff74f58cafe54eb866c99b1b586fcb0e2a50878e7d57004feb6672b"
     },
     {
       "path": ".claude/skills/setup-wakatime/SKILL.md",

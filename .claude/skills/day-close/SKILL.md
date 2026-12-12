@@ -153,27 +153,30 @@ The two helper functions (`assert_staged_scope_or_stop`, `stage_and_commit_or_st
 > 3. Любое срабатывание → СТОП + собрать диагностику в отчёт дня: `git status`, `git diff`, `git log -1 --stat`, точная последовательность выполненных команд — и сообщить пилоту. Индекс намеренно не сбрасывать автоматически: там может быть доказательство инцидента или ранее сделанный `git mv`. После диагностики исправить список путей и повторить единую функцию. Это материал для установления корня #511.
 
 ### 10c. Heartbeat для Day Open guard
-Пишется ПОСЛЕ push шага 10b — DayPlan уже реально закоммичен. day-open-pipeline.sh на следующий день читает этот файл как сигнал «Day Close сделан» (fallback — присутствие архивного DayPlan в git, симметрично day-open):
+Пишется ПОСЛЕ push шага 10b — DayPlan уже реально закоммичен. Это отметка успешного закрытия для своих программ; штатный day-open-pipeline.sh проверяет архивный DayPlan в git, а не этот файл.
+
+Номер коммита передаётся в `jq` по конвейеру, а не через `$(…)`: кавычки вокруг пути внутри `$(…)` не дают проверке опасных команд разобрать запись через `>`, и она просит ручное подтверждение (#1799). Кавычки вокруг пути не убирать — без них путь с пробелом ломается. Если git не прочитал репозиторий, отметка остаётся пустой (а не «success» без коммита): сообщить об этом пользователю.
 ```bash
 mkdir -p ~/.claude/state
-jq -n \
+git -C "${IWE_GOVERNANCE_REPO:-DS-strategy}" rev-parse HEAD | jq -R \
   --arg date "$(date +%Y-%m-%d)" \
-  --arg commit "$(git -C "${IWE_GOVERNANCE_REPO:-DS-strategy}" rev-parse HEAD)" \
   --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-  '{date: $date, commit_hash: $commit, timestamp: $ts, status: "success"}' \
+  '{date: $date, commit_hash: ., timestamp: $ts, status: "success"}' \
   > ~/.claude/state/day-close-last-success.json
 ```
 
 ### 10d. Снять служебную отметку шага 0г (issue #1506)
 После push шага 10b коммитов в этом протоколе больше нет. Отметка `day-close` этого агента, открытая на шаге 0г, иначе остаётся в `.iwe-runtime/sessions/`, и следующее `session-guard.sh open` предупреждает о сессии без прав на коммит. Закрывается только отметка, записанная этим же разговором (строка `harness_session_id` совпадает; `--only-own-harness` сверяет её внутри `session-guard.sh` под блокировкой, код 3 — отметка не наша), чтобы не снять отметку параллельной сессии того же агента. Нет отметки — команда ничего не делает; отметка чужая или нет номера разговора — `session-guard.sh` отказывает с кодом 3 и ничего не меняет:
 ```bash
-AGENT="${IWE_AGENT:-claude-code}"
+AGENT=$(bash "${IWE_SCRIPTS:-$HOME/IWE/scripts}/session-guard.sh" whoami --field agent 2>/dev/null) && [ -n "$AGENT" ] || AGENT="${IWE_AGENT:-claude-code}"
 HK_SEM="${IWE_ROOT:-$HOME/IWE}/.iwe-runtime/sessions/${AGENT}-housekeeping-day-close.open"
 [ ! -f "$HK_SEM" ] || bash "${IWE_SCRIPTS:-$HOME/IWE/scripts}/session-guard.sh" close --housekeeping day-close --agent "$AGENT" --only-own-harness
 ```
 
 ### 11. Верификация (Haiku R23)
-Sub-agent Haiku R23 (context isolation): передать чеклист + черновик итогов + список обновлённых файлов. По ❌ — исправить до показа пользователю.
+Sub-agent Haiku R23 (context isolation): передать чеклист + черновик итогов + список обновлённых файлов. Проверяющий работает только на чтение: не создаёт и не меняет файлы, включая временные. Сверку «было → стало» выполнять через `git diff` и `git show`, без подготовки файлов для сравнения. По ❌ — исправить до показа пользователю.
+
+**Запасной путь, если у агента нет запуска помощника с чистым контекстом** (нет субагента — Codex, Kimi Code): тот же, что в шаге 4 скилла `run-protocol` — `"$(bash "${IWE_SCRIPTS:-$HOME/IWE/scripts}/lib/find-python3.sh" --stdlib-only)" "${IWE_SCRIPTS:-$HOME/IWE/scripts}/close_verify_fallback.py" --verifier <другой агент> --closer <ты> --checklist <чеклист Day Close> --files <список обновлённых файлов> --summary <черновик итогов>`; коды возврата, правило «ненулевой код, кроме 10, не значит прошло» и обязательные строки о применимости пунктов в резюме (раннер не запускался, возраст и размер карточек, статусы РП) — там же. Не тот же поставщик, что закрывающий, — иначе вердикт со слабой независимостью. В Kimi Code (расширение VS Code) путь не проверен.
 
 **EXTENSION POINT (checks):** `bash .claude/scripts/load-extensions.sh day-close checks` → exit 0: `Read` каждый файл → выполнить. Exit 1/3 (нет совпадений / нет каталога `extensions/` — штатно для новой установки, либо каталог повреждён) → пропустить молча.
 
