@@ -58,7 +58,7 @@ report_pending() {
       # ever passes a fixed literal with no embedded data, so the bash
       # fallback below is sufficient there (code review finding, 2026-10-05:
       # $ERROR/$CONFIG in the later call sites are not fixed literals).
-      $PYTHON3 -c "
+      "$PYTHON3" -c "
 import json, sys
 print(json.dumps({
     'schema_version': 1, 'source_version': $SCRIPT_SOURCE_VERSION,
@@ -114,7 +114,11 @@ done
 
 DATE="${DATE_ARG:-$(date +%Y-%m-%d)}"
 IWE="${IWE_ROOT:-$HOME/IWE}"
-CONFIG="${CONFIG_ARG:-$IWE/.iwe-runtime/day-rhythm-config.yaml}"
+CONFIG="${CONFIG_ARG:-$IWE/memory/day-rhythm-config.yaml}"
+if [[ ! -f "$CONFIG" ]]; then CONFIG="$IWE/${IWE_GOVERNANCE_REPO:-DS-strategy}/exocortex/day-rhythm-config.yaml"; fi
+CONFIG_NATIVE="$CONFIG"
+if command -v cygpath >/dev/null 2>&1; then CONFIG_NATIVE=$(cygpath -m "$CONFIG" 2>/dev/null || printf '%s' "$CONFIG"); fi
+export IWE_CAL_CONFIG="$CONFIG_NATIVE"
 SECRETS_FILE="${HOME}/.secrets/google-calendar"
 
 # --- Pick a python3 with PyYAML (common resolver, WP-529 F6 / #453 #463) ---
@@ -126,6 +130,9 @@ if ! PYTHON3=$("$RESOLVER"); then
   # the section must always render.
   report_pending "не найден python3 с библиотекой PyYAML. Установить: pip3 install pyyaml (или sudo apt install python3-yaml); см. requirements.txt"
 fi
+
+export PYTHONIOENCODING=utf-8
+export PYTHONUTF8=1
 
 # --- Load credentials ---
 if [[ -f "$SECRETS_FILE" ]]; then
@@ -144,7 +151,7 @@ if [[ -f "$MCP_TOKENS_FILE" ]] && { [[ ! -f "$SECRETS_FILE" ]] || [[ "$MCP_TOKEN
   if command -v cygpath >/dev/null 2>&1; then
     MCP_TOKENS_PY=$(cygpath -m "$MCP_TOKENS_FILE" 2>/dev/null || printf '%s' "$MCP_TOKENS_FILE")
   fi
-  MCP_REFRESH_TOKEN=$($PYTHON3 -c "
+  MCP_REFRESH_TOKEN=$("$PYTHON3" -c "
 import json, os, sys
 try:
     with open(sys.argv[1], encoding='utf-8') as f:
@@ -177,10 +184,10 @@ TOKEN_RESPONSE=$(curl -s -X POST "https://oauth2.googleapis.com/token" \
   -d "refresh_token=${REFRESH_TOKEN}" \
   -d "grant_type=refresh_token" 2>/dev/null)
 
-ACCESS_TOKEN=$(echo "$TOKEN_RESPONSE" | $PYTHON3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('access_token',''))" 2>/dev/null)
+ACCESS_TOKEN=$(echo "$TOKEN_RESPONSE" | "$PYTHON3" -c "import sys,json; d=json.load(sys.stdin); print(d.get('access_token',''))" 2>/dev/null)
 
 if [[ -z "$ACCESS_TOKEN" ]]; then
-  ERROR=$(echo "$TOKEN_RESPONSE" | $PYTHON3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('error_description', d.get('error','unknown')))" 2>/dev/null || echo "unknown")
+  ERROR=$(echo "$TOKEN_RESPONSE" | "$PYTHON3" -c "import sys,json; d=json.load(sys.stdin); print(d.get('error_description', d.get('error','unknown')))" 2>/dev/null || echo "unknown")
   report_pending "OAuth error: $ERROR"
 fi
 
@@ -188,10 +195,10 @@ fi
 # issue #489: an empty calendar_ids is documented as "all available calendars",
 # not as "not configured" — the sentinel distinguishes a missing key (MISSING) from
 # an explicit empty list (empty stdout, but not MISSING).
-CONFIG_READ=$($PYTHON3 -c "
-import yaml, sys
+CONFIG_READ=$("$PYTHON3" -c "
+import yaml, sys, os
 try:
-    with open('$CONFIG') as f: d = yaml.safe_load(f) or {}
+    with open(os.environ['IWE_CAL_CONFIG']) as f: d = yaml.safe_load(f) or {}
     if 'calendar_ids' in d:
         ids = d.get('calendar_ids')
     elif 'calendar_ids' in d.get('day_open', {}):
@@ -215,7 +222,7 @@ CALENDAR_IDS="$CONFIG_READ"
 if [[ -z "$CALENDAR_IDS" ]]; then
   # Empty list = the documented "all available calendars" (day-rhythm-config.yaml
   # comment), not a configuration error — request the full list from Google.
-  CALENDAR_IDS=$($PYTHON3 << PYEOF
+  CALENDAR_IDS=$("$PYTHON3" << PYEOF
 import subprocess, urllib.parse, json, sys
 access_token = "${ACCESS_TOKEN}"
 url = "https://www.googleapis.com/calendar/v3/users/me/calendarList"
@@ -227,7 +234,7 @@ while True:
         params += f"&pageToken={urllib.parse.quote(page_token)}"
     result = subprocess.run(
         ["curl", "-s", "-H", f"Authorization: Bearer {access_token}", f"{url}?{params}"],
-        capture_output=True, text=True, timeout=15
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15
     )
     if result.returncode != 0:
         print(f"server-calendar: calendarList curl failed: {result.stderr}", file=sys.stderr)
@@ -271,7 +278,7 @@ if [[ -n "$TZ_ARG" && "$JSON_MODE" == true ]]; then
     # TIME_MIN/TIME_MAX silently empty instead of hitting report_pending
     # like every other early-exit in this script (code review finding,
     # 2026-10-05, second pass).
-    TZ_WINDOW_OUT=$($PYTHON3 -c "
+    TZ_WINDOW_OUT=$("$PYTHON3" -c "
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 zone = ZoneInfo('$TZ_ARG')
@@ -288,7 +295,7 @@ print(start_local.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
 elif [[ "$WEEK_MODE" == true ]]; then
     TIME_MIN="${DATE}T00:00:00Z"
     # +6 days = a week
-    TIME_MAX=$($PYTHON3 -c "from datetime import datetime, timedelta; d=datetime.strptime('$DATE','%Y-%m-%d')+timedelta(days=6); print(d.strftime('%Y-%m-%dT23:59:59Z'))")
+    TIME_MAX=$("$PYTHON3" -c "from datetime import datetime, timedelta; d=datetime.strptime('$DATE','%Y-%m-%d')+timedelta(days=6); print(d.strftime('%Y-%m-%dT23:59:59Z'))")
     MODE_LABEL="неделю"
 else
     TIME_MIN="${DATE}T00:00:00Z"
@@ -297,7 +304,7 @@ else
 fi
 
 # --- Query each calendar ---
-EVENTS_JSON=$($PYTHON3 << PYEOF
+EVENTS_JSON=$("$PYTHON3" << PYEOF
 # -*- coding: utf-8 -*-
 import json, subprocess, urllib.parse, sys, re
 from datetime import datetime, timezone, timedelta
@@ -385,7 +392,7 @@ for cid in calendar_ids:
 
     result = subprocess.run(
         ["curl", "-s", "-H", f"Authorization: Bearer {access_token}", f"{url}?{params}"],
-        capture_output=True, text=True, timeout=15
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15
     )
 
     if result.returncode != 0:
@@ -422,15 +429,6 @@ for cid in calendar_ids:
         summary = item.get("summary", "(без названия)")
         start = item.get("start", {})
         end = item.get("end", {})
-        visibility = item.get("visibility", "")
-        if visibility == "private":
-            # issue #453: record the drop — a silently vanished event is
-            # indistinguishable from a consistent count downstream. Re-applied
-            # after the 2026-08-19 template-sync reverted commit 4744cb1
-            # (root↔template drift; see WP-529 F6 / WP-485).
-            errors.append(f"skipped private event: {summary}")
-            continue
-
         start_dt = parse_dt(start.get("dateTime"))
         end_dt = parse_dt(end.get("dateTime"))
         all_day = "date" in start
@@ -489,7 +487,7 @@ PYEOF
 
 # --- Machine output (--json): an envelope with snapshot staleness instead of markdown ---
 if [[ "$JSON_MODE" == true ]]; then
-  $PYTHON3 << PYEOF
+  "$PYTHON3" << PYEOF
 # -*- coding: utf-8 -*-
 import json
 from datetime import datetime, timezone
@@ -521,7 +519,7 @@ PYEOF
 fi
 
 # --- Build markdown ---
-$PYTHON3 << PYEOF
+"$PYTHON3" << PYEOF
 # -*- coding: utf-8 -*-
 import json, sys
 from datetime import datetime, timezone
